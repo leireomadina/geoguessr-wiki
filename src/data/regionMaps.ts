@@ -158,7 +158,19 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
     },
   },
   RS: {
-    // Built from amCharts' okrugs merged into the 7 regions, without Kosovo (see README).
+    // serbiaLow.svg is not the amCharts file as-is: amCharts' version has 30
+    // districts (okrugs), but the wiki uses 7 broader regions. The 25 Serbian
+    // okrugs were merged into those regions (a polygon union, so each region has
+    // one clean outline), and Kosovo's 5 okrugs were removed because GeoGuessr
+    // treats Kosovo as a separate country.
+    //   Vojvodina:       Severnobački, Zapadnobački, Južnobački, Severnobanatski,
+    //                    Srednjebanatski, Južnobanatski, Sremski
+    //   Belgrade:        Beograd
+    //   Šumadija:        Šumadijski, Pomoravski, Podunavski, Rasinski
+    //   Western Serbia:  Kolubarski, Mačvanski, Zlatiborski, Moravički
+    //   Raška:           Raški
+    //   Eastern Serbia:  Braničevski, Borski, Zaječarski
+    //   Southern Serbia: Nišavski, Toplički, Pirotski, Jablanički, Pčinjski
     viewBox: "0 0 544 712",
     svg: serbiaLow,
     labels: {
