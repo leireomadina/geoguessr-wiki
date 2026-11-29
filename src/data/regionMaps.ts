@@ -2,6 +2,7 @@ import australiaLow from "@/assets/maps/australiaLow.svg?raw";
 import czechiaLow from "@/assets/maps/czechiaLow.svg?raw";
 import polandLow from "@/assets/maps/polandLow.svg?raw";
 import russiaLow from "@/assets/maps/russiaLow.svg?raw";
+import serbiaLow from "@/assets/maps/serbiaLow.svg?raw";
 import type { RegionMap, RegionMapConfig, RegionShape } from "@/types/regionMap";
 
 // Exported for the data-integrity tests; app code goes through hasRegionMap/getRegionMap.
@@ -154,6 +155,28 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
       "Yamalo-Nenets Autonomous Okrug": { label: "Yamalo-Nenets" },
       "Yaroslavl Oblast": { label: "Yaroslavl" },
       "Zabaykalsky Krai": { label: "Zabaykalsky" },
+    },
+  },
+  RS: {
+    // serbiaLow.svg is not the amCharts file as-is: amCharts' version has 30
+    // districts (okrugs), but the wiki uses 7 broader regions. The 25 Serbian
+    // okrugs were merged into those regions (a polygon union, which removes the
+    // inner district borders), and Kosovo's 5 okrugs were removed because GeoGuessr
+    // treats Kosovo as a separate country.
+    //   Vojvodina:       Severnobački, Zapadnobački, Južnobački, Severnobanatski,
+    //                    Srednjebanatski, Južnobanatski, Sremski
+    //   Belgrade:        Beograd
+    //   Šumadija:        Šumadijski, Pomoravski, Podunavski, Rasinski
+    //   Western Serbia:  Kolubarski, Mačvanski, Zlatiborski, Moravički
+    //   Raška:           Raški
+    //   Eastern Serbia:  Braničevski, Borski, Zaječarski
+    //   Southern Serbia: Nišavski, Toplički, Pirotski, Jablanički, Pčinjski
+    viewBox: "0 0 544 712",
+    svg: serbiaLow,
+    labels: {
+      "Western Serbia": { label: "W. Serbia" },
+      "Eastern Serbia": { label: "E. Serbia" },
+      "Southern Serbia": { label: "S. Serbia" },
     },
   },
 };
