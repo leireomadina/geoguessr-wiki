@@ -12,8 +12,8 @@ const country: Country = {
   meta: [
     { label: "meta", value: "Cyrillic and Latin script", tag: "easy" },
     { label: "meta", value: "Unique Serbian Cyrillic letters: Ђ ђ, Ћ ћ", tag: "medium" },
-    { label: "meta", value: "Mosts bollards with red rectangle on one side", tag: "medium" },
-    { label: "meta", value: "Warning yellow backgroudn signs (some)", tag: "medium" },
+    { label: "meta", value: "Most bollards with red rectangle on one side", tag: "medium" },
+    { label: "meta", value: "Warning yellow background signs (some)", tag: "medium" },
     { label: "meta", value: "Chevrons: black arrow on white background", tag: "medium" },
     { label: "meta", value: "B-profile guardrails", tag: "hard" },
     { label: "meta", value: "Car: 4 different colour trucks", tag: "medium" },
