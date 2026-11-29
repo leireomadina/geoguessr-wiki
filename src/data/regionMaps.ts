@@ -160,8 +160,8 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
   RS: {
     // serbiaLow.svg is not the amCharts file as-is: amCharts' version has 30
     // districts (okrugs), but the wiki uses 7 broader regions. The 25 Serbian
-    // okrugs were merged into those regions (a polygon union, so each region has
-    // one clean outline), and Kosovo's 5 okrugs were removed because GeoGuessr
+    // okrugs were merged into those regions (a polygon union, which removes the
+    // inner district borders), and Kosovo's 5 okrugs were removed because GeoGuessr
     // treats Kosovo as a separate country.
     //   Vojvodina:       Severnobački, Zapadnobački, Južnobački, Severnobanatski,
     //                    Srednjebanatski, Južnobanatski, Sremski
