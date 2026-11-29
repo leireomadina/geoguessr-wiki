@@ -2,6 +2,7 @@ import australiaLow from "@/assets/maps/australiaLow.svg?raw";
 import czechiaLow from "@/assets/maps/czechiaLow.svg?raw";
 import polandLow from "@/assets/maps/polandLow.svg?raw";
 import russiaLow from "@/assets/maps/russiaLow.svg?raw";
+import serbiaLow from "@/assets/maps/serbiaLow.svg?raw";
 import type { RegionMap, RegionMapConfig, RegionShape } from "@/types/regionMap";
 
 // Exported for the data-integrity tests; app code goes through hasRegionMap/getRegionMap.
@@ -154,6 +155,16 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
       "Yamalo-Nenets Autonomous Okrug": { label: "Yamalo-Nenets" },
       "Yaroslavl Oblast": { label: "Yaroslavl" },
       "Zabaykalsky Krai": { label: "Zabaykalsky" },
+    },
+  },
+  RS: {
+    // Built from amCharts' okrugs merged into the 7 regions, without Kosovo (see README).
+    viewBox: "0 0 544 712",
+    svg: serbiaLow,
+    labels: {
+      "Western Serbia": { label: "W. Serbia" },
+      "Eastern Serbia": { label: "E. Serbia" },
+      "Southern Serbia": { label: "S. Serbia" },
     },
   },
 };
