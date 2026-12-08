@@ -16,7 +16,7 @@ When the CSS changes, update the `.pen` file to match.
 | Page | Contents |
 | --- | --- |
 | **Foundations** | Colours (light and dark), type scale, spacing, borders and shadows, breakpoints |
-| **Components** | Every reusable piece of UI with its variants (see below) |
+| **Components** | One board per code file, with each component and its variants (see below) |
 | **Pages** | Home, Europe and Czechia at Desktop 1440 and Mobile 390 in light, plus Home and Czechia desktop in dark |
 
 ### Themes
@@ -30,33 +30,39 @@ Switch a frame's theme to see the other values.
 
 ### Components
 
-| Component | Variants | Code |
-| --- | --- | --- |
-| Logo | | `Layout.tsx`, `Layout.css` |
-| Nav Link | default, hover | `Layout.tsx`, `Layout.css` |
-| Theme Toggle | light, dark | `ThemeToggle.tsx`, `Layout.css` |
-| Header | | `Layout.tsx`, `Layout.css` |
-| Footer | | `Layout.tsx`, `Layout.css` |
-| Badge / ISO | | `CountryCard.tsx`, `CountryDetail.tsx`, `CountryCard.css`, `CountryDetail.css` |
-| Badge / Side | right, left | `CountryCard.tsx`, `CountryDetail.tsx`, `CountryCard.css`, `CountryDetail.css` |
-| Badge / Difficulty | easy, medium, hard, very hard | `CountryCard.tsx`, `CountryDetail.tsx`, `CountryCard.css`, `CountryDetail.css` |
-| Badge / Plonkit link | default, hover | `CountryDetail.tsx`, `CountryDetail.css` |
-| Continent Card | default, hover | `Home.tsx`, `Home.css` |
-| Country Card | default, hover | `CountryCard.tsx`, `CountryCard.css` |
-| Back Arrow | default, hover | `ContinentDetail.tsx`, `CountryDetail.tsx`, `ContinentDetail.css`, `CountryDetail.css` |
-| Page Hero | | `Home.tsx`, `ContinentDetail.tsx`, `CountryDetail.tsx`, `Home.css`, `ContinentDetail.css`, `CountryDetail.css` |
-| Search Input | default, focus, filled | `ContinentDetail.tsx`, `ContinentDetail.css` |
-| Difficulty Filter | default, focus | `ContinentDetail.tsx`, `ContinentDetail.css` |
-| No Results | | `ContinentDetail.tsx`, `ContinentDetail.css` |
-| Region Card | default, hover, selected, placeholder | `RegionCard.tsx`, `CountryDetail.tsx`, `RegionCard.css`, `CountryDetail.css` |
-| Region Detail Panel | | `CountryDetail.tsx`, `CountryDetail.css` |
-| Section Heading | | `CountryDetail.tsx`, `CountryDetail.css` |
-| Regions Toggle | open, closed | `CountryDetail.tsx`, `CountryDetail.css` |
-| Resource Link | default, hover | `CountryDetail.tsx`, `CountryDetail.css` |
-| Key Data Item | | `CountryDetail.tsx`, `CountryDetail.css` |
-| Region Map / Czechia | desktop, phone | `RegionMap.tsx`, `RegionMap.css` (imported from production as editable shapes) |
+The Components page has one board per code file. Components live in `src/components/`, pages in `src/pages/`, and styles in `src/styles/`.
 
-Components live in `src/components/`, pages in `src/pages/`, and styles in `src/styles/`.
+#### Component files
+
+| Board | Components (variants) | Styles |
+| --- | --- | --- |
+| `Layout.tsx` | Logo; Nav Link (default, hover); Header; Footer | `Layout.css` |
+| `ThemeToggle.tsx` | Theme Toggle (light, dark) | `Layout.css` |
+| `CountryCard.tsx` | Country Card (default, hover); Badge / ISO; Badge / Side (right, left); Badge / Difficulty (easy, medium, hard, very hard) | `CountryCard.css` |
+| `RegionCard.tsx` | Region Card (default, hover, selected, placeholder) | `RegionCard.css` |
+| `RegionMap.tsx` | Region Map / Czechia (desktop, phone; imported from production as editable shapes) | `RegionMap.css` |
+
+![Layout.tsx](images/design/components-layout.png)
+![ThemeToggle.tsx](images/design/components-theme-toggle.png)
+![CountryCard.tsx](images/design/components-country-card.png)
+![RegionCard.tsx](images/design/components-region-card.png)
+![RegionMap.tsx](images/design/components-region-map.png)
+
+#### Parts written inside the pages
+
+These parts are written inline in the page files. They are candidates to extract as components.
+
+| Board | Parts (variants) | Styles |
+| --- | --- | --- |
+| `Home.tsx` | Continent Card (default, hover) | `Home.css` |
+| `ContinentDetail.tsx` | Back Arrow (default, hover); Page Hero; Search Input (default, focus, filled); Difficulty Filter (default, focus); No Results | `ContinentDetail.css` |
+| `CountryDetail.tsx` | Badge / Plonkit link (default, hover); Section Heading; Regions Toggle (open, closed); Region Detail Panel; Resource Link (default, hover); Key Data Item | `CountryDetail.css` |
+
+Back Arrow and Page Hero are repeated in `CountryDetail.tsx`.
+
+![Home.tsx](images/design/components-home.png)
+![ContinentDetail.tsx](images/design/components-continent-detail.png)
+![CountryDetail.tsx](images/design/components-country-detail.png)
 
 ## Fonts
 
