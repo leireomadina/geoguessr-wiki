@@ -467,3 +467,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* A view's note on a unit of the selected area (e.g. Navarra in Spain's zones) */
+.region-detail-note {
+  font-size: 1rem;
+  margin: 0.5rem 0 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.region-detail-note strong {
+  color: var(--ink);
+}
