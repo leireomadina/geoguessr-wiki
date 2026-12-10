@@ -1,12 +1,14 @@
 import React, { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { countries } from "@/data/countries";
 import { getFlagEmoji } from "@/utils/countryUtils";
 import "@/styles/CountryDetail.css";
 import RegionCard from "@/components/RegionCard";
-import RegionMap from "@/components/RegionMap";
+import MapViewSwitcher from "@/components/MapViewSwitcher";
+import RegionExplorer from "@/components/RegionExplorer";
 import { DIFFICULTIES } from "@/data/enums";
-import { getRegionMap, hasRegionMap } from "@/data/regionMaps";
+import { getMapViews, resolveView } from "@/data/mapViews";
+import { hasRegionMap } from "@/data/regionMaps";
 import type { Difficulty } from "@/types/country";
 import NotFound from "./NotFound";
 
@@ -14,20 +16,56 @@ const CountryDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [isRegionToggleOpen, setRegionToggleOpen] = useState(true);
-  const [selectedRegion, setSelectedRegion] = useState(0);
-
-  // The page stays mounted when only the :id changes (e.g. going back in
-  // history), so start each country at its first region: an index left over
-  // from another country could point past the end of this one's regions.
-  const [selectionCountryId, setSelectionCountryId] = useState(id);
-  if (id !== selectionCountryId) {
-    setSelectionCountryId(id);
-    setSelectedRegion(0);
-  }
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const country = countries.find(
     (country) => country.id.toLowerCase() === id?.toLowerCase(),
   );
+
+  const hasMap = country ? hasRegionMap(country.id) : false;
+  const mapViews = country && hasMap ? getMapViews(country) : [];
+  const activeView = country && mapViews.length > 0
+    ? resolveView(country, mapViews, searchParams.get("view"))
+    : undefined;
+
+  // The selected area of the map, as an index into the active view's areas.
+  // The page stays mounted when only the :id or the view changes (e.g. going
+  // back in history), so each country and view starts at its first area: an
+  // index left over from another one could point past the end of its areas.
+  const selectionKey = `${id}/${activeView?.id ?? ""}`;
+  const [selection, setSelection] = useState({ key: selectionKey, index: 0 });
+  if (selection.key !== selectionKey) {
+    setSelection({ key: selectionKey, index: 0 });
+  }
+  const selectedRegion = selection.index;
+
+  // Right after a view switch, the map's live region announces the new view
+  // (e.g. "Provinces view, 52 areas") until an area is selected.
+  const [announcedViewKey, setAnnouncedViewKey] = useState<string | null>(null);
+
+  const setSelectedRegion = (index: number) => {
+    setSelection({ key: selectionKey, index });
+    setAnnouncedViewKey(null);
+  };
+
+  // Switching views resets the selection (the key changes) and announces the
+  // new view. The view goes in the URL with replaceState, so Back leaves the
+  // page instead of stepping through views.
+  const changeView = (viewId: string) => {
+    setAnnouncedViewKey(`${id}/${viewId}`);
+    setSearchParams(
+      (params) => {
+        params.set("view", viewId);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  // Region cards select on the map only in the view they belong to.
+  const cardsView = activeView?.regionCards ? activeView : undefined;
+  const cardAreaIndex = (regionName: string) =>
+    cardsView?.zones?.findIndex((zone) => zone.name === regionName) ?? -1;
 
   const difficultyOrder: readonly Difficulty[] = DIFFICULTIES;
 
@@ -37,8 +75,6 @@ const CountryDetail: React.FC = () => {
           difficultyOrder.indexOf(a.tag) - difficultyOrder.indexOf(b.tag),
       )
     : [];
-
-  const hasMap = country ? hasRegionMap(country.id) : false;
 
   if (!country) {
     return <NotFound />;
@@ -108,51 +144,22 @@ const CountryDetail: React.FC = () => {
       {country && country.regions && (
         <section className="resources-section regions-section">
           <h2 className="section-title">Regions</h2>
-          {hasMap && country.regions.length > 0 && (
-            <div
-              className={`regions-explore${getRegionMap(country.id)?.wide ? " regions-explore--wide" : ""}`}
-            >
-              <div className="region-map-frame">
-                <RegionMap
-                  countryId={country.id}
-                  regions={country.regions}
-                  selectedIndex={selectedRegion}
-                  onSelect={setSelectedRegion}
-                />
-              </div>
-              <aside className="region-detail-panel">
-                {country.regions[selectedRegion] && (
-                  <>
-                    <span className="region-detail-index">
-                      Region {selectedRegion + 1} / {country.regions.length}
-                    </span>
-                    <span className="region-detail-icon">
-                      {country.regions[selectedRegion].icon}
-                    </span>
-                    <h3 className="region-detail-name">
-                      {country.regions[selectedRegion].name}
-                    </h3>
-                    {country.regions[selectedRegion].cities && (
-                      <p className="region-detail-cities">
-                        {country.regions[selectedRegion].cities}
-                      </p>
-                    )}
-                    <p className="region-detail-description">
-                      {country.regions[selectedRegion].description}
-                    </p>
-                    <div className="region-card region-placeholder region-detail-coming-soon">
-                      <span className="region-icon">🚧</span>
-                      <div className="region-info">
-                        <h4 className="region-name">Coming soon</h4>
-                        <p className="region-description">
-                          More info about this region is being prepared. Check back later!
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </aside>
-            </div>
+          {activeView && country.regions.length > 0 && (
+            <>
+              <MapViewSwitcher
+                countryId={country.id}
+                views={mapViews}
+                selectedId={activeView.id}
+                onChange={changeView}
+              />
+              <RegionExplorer
+                country={country}
+                view={activeView}
+                selectedIndex={selectedRegion}
+                onSelect={setSelectedRegion}
+                announceView={announcedViewKey === selectionKey}
+              />
+            </>
           )}
           <div className="regions-list">
             <h3 className="section-title">
@@ -182,14 +189,21 @@ const CountryDetail: React.FC = () => {
             >
               <div className="regions-grid">
                 {country.regions.length > 0 ? (
-                  country.regions.map((region, i) => (
-                    <RegionCard
-                      key={i}
-                      region={region}
-                      selected={hasMap && i === selectedRegion}
-                      onSelect={hasMap ? () => setSelectedRegion(i) : undefined}
-                    />
-                  ))
+                  country.regions.map((region, i) => {
+                    const areaIndex = cardAreaIndex(region.name);
+                    return (
+                      <RegionCard
+                        key={i}
+                        region={region}
+                        selected={areaIndex >= 0 && areaIndex === selectedRegion}
+                        onSelect={
+                          areaIndex >= 0
+                            ? () => setSelectedRegion(areaIndex)
+                            : undefined
+                        }
+                      />
+                    );
+                  })
                 ) : (
                   <div className="region-card region-placeholder">
                     <span className="region-icon">🚧</span>

@@ -93,6 +93,39 @@ export interface Region {
 }
 
 /**
+ * A zone of a map view: a group of the map's base units drawn as one area.
+ * - `name`: the zone's name, shown on the map, in the legend and in hover text.
+ *   Unique within its view. In a view with region cards, it matches `Region.name`.
+ * - `units`: the base units it groups, by their map key (the SVG `id` on maps
+ *   keyed by id, e.g. "ES-LU"; the SVG `title` on the others).
+ */
+export interface MapZone {
+  name: string;
+  units: string[];
+}
+
+/**
+ * One way to divide a country's interactive map:
+ * - `id`: the view's value in the URL (`?view=`), e.g. "zones".
+ * - `name`: the view's label in the map view switcher, e.g. "Zones".
+ * - `zones` (optional): groups of base units. Without it the view is the map's
+ *   base level, with every unit as its own area (e.g. Spain's provinces).
+ * - `notes` (optional): unit key -> note shown when the area holding that
+ *   unit is selected in this view (e.g. Navarra in Spain's zones).
+ * - `legend` (optional): shows a colour legend of the areas beside the map.
+ * - `regionCards` (optional): the country's `regions` cards belong to this
+ *   view, matched to its zones by name.
+ */
+export interface MapView {
+  id: string;
+  name: string;
+  zones?: MapZone[];
+  notes?: Record<string, string>;
+  legend?: boolean;
+  regionCards?: boolean;
+}
+
+/**
  * A country entry:
  * - `id`: ISO code (e.g. 'ES' for Spain).
  * - `name`: country name.
@@ -104,6 +137,10 @@ export interface Region {
  * - `videos` (optional): video links.
  * - `meta` (optional): quick facts.
  * - `regions` (optional): regions of the country.
+ * - `mapViews` (optional): the views of the interactive map, coarse to fine.
+ *   Without it the map has one view, built from `regions`.
+ * - `defaultView` (optional): the `id` of the view the map opens on. Defaults
+ *   to the first view.
  */
 export interface Country {
   id: string; // ISO Code (e.g., 'ES' for Spain)
@@ -116,4 +153,6 @@ export interface Country {
   videos?: VideoLink[];
   meta?: Meta[];
   regions?: Region[];
+  mapViews?: MapView[];
+  defaultView?: string;
 }

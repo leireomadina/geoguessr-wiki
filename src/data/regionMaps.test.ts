@@ -1,49 +1,66 @@
 import { describe, expect, it, vi } from "vitest";
 import { countries } from "@/data/countries";
 import {
-  getRegionMap,
+  buildRegionMap,
+  getMapConfig,
   hasRegionMap,
+  loadRegionMap,
   MAP_CONFIGS,
-  matchLabels,
-  parseSvgRegions,
+  parseSvgUnits,
 } from "@/data/regionMaps";
+import type { RegionMapConfig } from "@/types/regionMap";
+import mainMaps from "./__fixtures__/regionMaps.main.json";
 
 const svg = (paths: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
 
-describe("parseSvgRegions", () => {
-  it("maps each path's title to its d attribute", () => {
-    const regions = parseSvgRegions(
+describe("parseSvgUnits", () => {
+  it("maps each path's title to its name and d attribute", () => {
+    const units = parseSvgUnits(
       svg(`
         <path title="Alpha" d="M0 0 L10 0 Z" />
         <path title="Beta" d="M5 5 L15 5 Z" />
       `),
     );
 
-    expect(regions).toEqual({
-      Alpha: "M0 0 L10 0 Z",
-      Beta: "M5 5 L15 5 Z",
+    expect(units).toEqual({
+      Alpha: { name: "Alpha", d: "M0 0 L10 0 Z" },
+      Beta: { name: "Beta", d: "M5 5 L15 5 Z" },
     });
   });
 
-  it("skips paths without a title or without shape data", () => {
-    const regions = parseSvgRegions(
-      svg(`
-        <path d="M0 0 L10 0 Z" />
-        <path title="No shape" />
-        <path title="" d="M1 1 L2 2 Z" />
-        <path title="Kept" d="M3 3 L4 4 Z" />
-      `),
+  it("keys units by id when asked, keeping the title as the name", () => {
+    const units = parseSvgUnits(
+      svg(`<path id="ES-LU" title="Lugo" d="M0 0 Z" />`),
+      "id",
     );
 
-    expect(regions).toEqual({ Kept: "M3 3 L4 4 Z" });
+    expect(units).toEqual({ "ES-LU": { name: "Lugo", d: "M0 0 Z" } });
+  });
+
+  it("skips paths without a title, a key or shape data", () => {
+    const units = parseSvgUnits(
+      svg(`
+        <path id="divider" d="M0 0 L10 0 Z" />
+        <path id="ES-X" title="No shape" />
+        <path title="No id" d="M1 1 L2 2 Z" />
+        <path id="ES-K" title="Kept" d="M3 3 L4 4 Z" />
+      `),
+      "id",
+    );
+
+    expect(units).toEqual({ "ES-K": { name: "Kept", d: "M3 3 L4 4 Z" } });
+  });
+
+  it("skips empty titles", () => {
+    expect(parseSvgUnits(svg(`<path title="" d="M1 1 L2 2 Z" />`))).toEqual({});
   });
 
   it("keeps non-ASCII region names as-is", () => {
     // Real maps use accented names (e.g. Polish voivodeships)
-    const regions = parseSvgRegions(svg(`<path title="Łódzkie" d="M0 0 Z" />`));
+    const units = parseSvgUnits(svg(`<path title="Łódzkie" d="M0 0 Z" />`));
 
-    expect(regions).toEqual({ Łódzkie: "M0 0 Z" });
+    expect(units).toEqual({ Łódzkie: { name: "Łódzkie", d: "M0 0 Z" } });
   });
 
   it("strips a leading byte-order mark (BOM) before parsing", () => {
@@ -53,116 +70,177 @@ describe("parseSvgRegions", () => {
     const parse = vi.spyOn(DOMParser.prototype, "parseFromString");
     const bomSvg = `\uFEFF<?xml version="1.0" encoding="utf-8"?>${svg(`<path title="Alpha" d="M0 0 Z" />`)}`;
 
-    const regions = parseSvgRegions(bomSvg);
+    const units = parseSvgUnits(bomSvg);
 
     expect(parse.mock.calls[0][0].startsWith("\uFEFF")).toBe(false);
-    expect(regions).toEqual({ Alpha: "M0 0 Z" });
+    expect(units).toEqual({ Alpha: { name: "Alpha", d: "M0 0 Z" } });
     parse.mockRestore();
   });
 
   it("returns an empty object for an SVG without paths", () => {
-    expect(parseSvgRegions(svg(""))).toEqual({});
+    expect(parseSvgUnits(svg(""))).toEqual({});
   });
 });
 
-describe("matchLabels", () => {
-  const shapes = { Alpha: "M0 0 Z", Beta: "M1 1 Z" };
+describe("buildRegionMap", () => {
+  const source = {
+    svg: svg(`
+      <path id="A1" title="Alpha" d="M0 0 Z" />
+      <path id="B1" title="Beta" d="M1 1 Z" />
+    `),
+  };
 
-  it("uses the configured label for a shape", () => {
-    const regions = matchLabels(shapes, { Alpha: { label: "A" } });
+  it("fills in the defaults for a minimal config", () => {
+    const map = buildRegionMap({ viewBox: "0 0 10 10", load: async () => source }, source);
 
-    expect(regions.Alpha).toEqual({ d: "M0 0 Z", label: "A" });
-  });
-
-  it("falls back to the region name when no label is configured", () => {
-    const regions = matchLabels(shapes, { Alpha: { label: "A" } });
-
-    expect(regions.Beta).toEqual({ d: "M1 1 Z", label: "Beta" });
-  });
-
-  it("falls back for every shape when no labels are given", () => {
-    expect(matchLabels(shapes)).toEqual({
-      Alpha: { d: "M0 0 Z", label: "Alpha" },
-      Beta: { d: "M1 1 Z", label: "Beta" },
+    expect(map).toEqual({
+      viewBox: "0 0 10 10",
+      units: { Alpha: { name: "Alpha", d: "M0 0 Z" }, Beta: { name: "Beta", d: "M1 1 Z" } },
+      labels: {},
+      viewLabels: {},
+      viewDisplay: {},
+      outlines: {},
+      neighbours: {},
+      insets: [],
+      labelsBesideShapes: true,
+      labelScale: 1,
+      wide: false,
+      labelsOnPhones: true,
     });
   });
 
-  it("ignores labels that have no matching shape", () => {
-    const regions = matchLabels(shapes, { Gamma: { label: "G" } });
+  it("renames units, and keeps the generated outlines and insets", () => {
+    const outlines = {
+      viewBox: "0 0 10 10",
+      views: { zones: { Both: "M0 0 L1 1 Z" } },
+      neighbours: { zones: { Both: [] } },
+      insets: [{ x: 0, y: 0, width: 5, height: 5 }],
+    };
+    const config: RegionMapConfig = {
+      viewBox: "0 0 10 10",
+      load: async () => source,
+      keyBy: "id",
+      unitNames: { A1: "Álpha", Missing: "Ignored" },
+    };
 
-    expect(Object.keys(regions)).toEqual(["Alpha", "Beta"]);
+    const map = buildRegionMap(config, { ...source, outlines });
+
+    expect(map.units).toEqual({
+      A1: { name: "Álpha", d: "M0 0 Z" },
+      B1: { name: "Beta", d: "M1 1 Z" },
+    });
+    expect(map.outlines).toEqual(outlines.views);
+    expect(map.insets).toEqual(outlines.insets);
+    expect(map.neighbours).toEqual(outlines.neighbours);
   });
 });
 
-describe("hasRegionMap", () => {
-  it.each(["AU", "CZ", "PL"])("is true for %s, which has a map", (id) => {
+describe("hasRegionMap and getMapConfig", () => {
+  it.each(["AU", "CZ", "ES", "PL"])("find a map for %s", (id) => {
     expect(hasRegionMap(id)).toBe(true);
+    expect(getMapConfig(id)).toBe(MAP_CONFIGS[id]);
   });
 
-  it("is false for a country without a map", () => {
-    expect(hasRegionMap("ES")).toBe(false);
+  it("find nothing for a country without a map", () => {
+    const country = countries.find((c) => !hasRegionMap(c.id))!;
+    expect(hasRegionMap(country.id)).toBe(false);
+    expect(getMapConfig(country.id)).toBeUndefined();
   });
 
-  it("is case-sensitive (country ids are uppercase)", () => {
+  it("are case-sensitive (country ids are uppercase)", () => {
     expect(hasRegionMap("pl")).toBe(false);
   });
 
-  it("is false for an empty id", () => {
+  it("find nothing for an empty id", () => {
     expect(hasRegionMap("")).toBe(false);
   });
 });
 
-describe("getRegionMap", () => {
-  it("returns undefined for a country without a map", () => {
-    expect(getRegionMap("ES")).toBeUndefined();
+describe("loadRegionMap", () => {
+  it("resolves to undefined for a country without a map", async () => {
+    await expect(loadRegionMap("XX")).resolves.toBeUndefined();
   });
 
-  it("returns the configured viewBox and the parsed regions with labels", () => {
-    const map = getRegionMap("AU");
+  it("loads the configured viewBox and the parsed units with labels", async () => {
+    const map = await loadRegionMap("AU");
 
     expect(map?.viewBox).toBe("0 0 500 600");
-    expect(map?.regions["New South Wales"]).toMatchObject({ label: "NSW" });
-    expect(map?.regions["New South Wales"].d).not.toBe("");
+    expect(map?.labels["New South Wales"]).toMatchObject({ label: "NSW" });
+    expect(map?.units["New South Wales"].d).not.toBe("");
   });
 
-  it("caches the parsed map and returns the same object on later calls", () => {
-    expect(getRegionMap("PL")).toBe(getRegionMap("PL"));
+  it("loads each map once and returns the same promise on later calls", () => {
+    expect(loadRegionMap("PL")).toBe(loadRegionMap("PL"));
+  });
+
+  it("resolves to undefined, with a warning, when the map's files fail to load", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    MAP_CONFIGS.XF = { viewBox: "0 0 1 1", load: () => Promise.reject(new Error("offline")) };
+
+    await expect(loadRegionMap("XF")).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("XF"), expect.any(Error));
+
+    delete MAP_CONFIGS.XF;
+    warn.mockRestore();
   });
 });
 
-// Data integrity: a region only appears on the map when its name exactly
-// matches an SVG <path title>. RegionMap only warns about mismatches in dev, so
-// these checks make the same mistakes (typos, accents, whitespace) fail CI.
+// The five maps that existed before map views must load exactly as before: the
+// fixture holds their region names and a hash of their path data, taken from
+// main before maps were loaded on demand.
+describe.each(Object.entries(mainMaps))("the %s map, as on main", (id, expected) => {
+  it("loads the same region names and path data", async () => {
+    const map = (await loadRegionMap(id))!;
+    const names = Object.keys(map.units).sort();
+    const text = names.map((name) => `${name}\n${map.units[name].d}\n`).join("");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+    expect(names).toEqual(expected.names);
+    for (const name of names) expect(map.units[name].name, `${id} ${name}`).toBe(name);
+    expect(hash, `${id} path data`).toBe(expected.pathsSha256);
+  });
+});
+
+// Data integrity for maps whose units are the country's regions (no map
+// views): a region only appears on the map when its name exactly matches an
+// SVG <path title>. RegionMap only warns about mismatches in dev, so these
+// checks make the same mistakes (typos, accents, whitespace) fail CI.
+// Maps with views are checked in mapViews.test.ts.
 describe.each(Object.keys(MAP_CONFIGS))("region map data for %s", (id) => {
   const config = MAP_CONFIGS[id];
   const country = countries.find((c) => c.id === id);
-  const shapeNames = Object.keys(parseSvgRegions(config.svg));
   const regionNames = country?.regions?.map((region) => region.name) ?? [];
+  const unitKeys = async () => Object.keys(parseSvgUnits((await config.load()).svg, config.keyBy));
 
   it("belongs to an existing country with regions", () => {
     expect(country, `${id} is not in the country data`).toBeDefined();
     expect(regionNames.length, `${id} has a map but no regions`).toBeGreaterThan(0);
   });
 
-  it("has a map shape for every region", () => {
-    const shapes = new Set(shapeNames);
+  it.runIf(!country?.mapViews)("has a map shape for every region", async () => {
+    const shapes = new Set(await unitKeys());
     for (const name of regionNames) {
       expect(shapes.has(name), `${id} region "${name}" has no SVG <path title>`).toBe(true);
     }
   });
 
-  it("has a region for every map shape", () => {
+  it.runIf(!country?.mapViews)("has a region for every map shape", async () => {
     const regions = new Set(regionNames);
-    for (const name of shapeNames) {
+    for (const name of await unitKeys()) {
       expect(regions.has(name), `${id} SVG shape "${name}" has no region in the country data`).toBe(true);
     }
   });
 
-  it("only configures labels for existing map shapes", () => {
-    const shapes = new Set(shapeNames);
-    for (const [name, { label }] of Object.entries(config.labels ?? {})) {
-      expect(shapes.has(name), `${id} label for "${name}" matches no SVG shape`).toBe(true);
-      expect(label.trim(), `${id} label for "${name}"`).not.toBe("");
+  it("only configures labels and names for existing map units", async () => {
+    const units = new Set(await unitKeys());
+    for (const [key, { label }] of Object.entries(config.labels ?? {})) {
+      expect(units.has(key), `${id} label for "${key}" matches no SVG shape`).toBe(true);
+      expect(label.trim(), `${id} label for "${key}"`).not.toBe("");
+    }
+    for (const [key, name] of Object.entries(config.unitNames ?? {})) {
+      expect(units.has(key), `${id} name for "${key}" matches no SVG shape`).toBe(true);
+      expect(name.trim(), `${id} name for "${key}"`).not.toBe("");
     }
   });
 
@@ -172,5 +250,10 @@ describe.each(Object.keys(MAP_CONFIGS))("region map data for %s", (id) => {
     expect(parts.every(Number.isFinite), `${id} viewBox "${config.viewBox}"`).toBe(true);
     expect(parts[2], `${id} viewBox width`).toBeGreaterThan(0);
     expect(parts[3], `${id} viewBox height`).toBeGreaterThan(0);
+  });
+
+  it("matches the generated viewBox, for generated maps", async () => {
+    const { outlines } = await config.load();
+    if (outlines) expect(config.viewBox, `${id} viewBox`).toBe(outlines.viewBox);
   });
 });
