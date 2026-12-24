@@ -173,4 +173,12 @@ describe.each(Object.keys(MAP_CONFIGS))("region map data for %s", (id) => {
     expect(parts[2], `${id} viewBox width`).toBeGreaterThan(0);
     expect(parts[3], `${id} viewBox height`).toBeGreaterThan(0);
   });
+
+  it("has no NaN or Infinity in its shape data", () => {
+    // Browsers stop drawing a path at an invalid number and log an error.
+    // amCharts' Senegal map shipped with a stray "L0,NaN" point.
+    for (const [name, pathData] of Object.entries(parseSvgRegions(config.svg))) {
+      expect(pathData, `${id} SVG shape "${name}" d`).not.toMatch(/NaN|Infinity/);
+    }
+  });
 });
