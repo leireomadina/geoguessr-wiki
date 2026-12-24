@@ -7,6 +7,7 @@ import {
   loadRegionMap,
   MAP_CONFIGS,
   parseSvgUnits,
+  peekRegionMap,
 } from "@/data/regionMaps";
 import type { RegionMapConfig } from "@/types/regionMap";
 import mainMaps from "./__fixtures__/regionMaps.main.json";
@@ -182,6 +183,35 @@ describe("loadRegionMap", () => {
 
     delete MAP_CONFIGS.XF;
     warn.mockRestore();
+  });
+
+  it("downloads the map again on the next call after a failed load", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const load = vi
+      .fn<RegionMapConfig["load"]>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ svg: svg(`<path title="Alpha" d="M0 0 Z" />`) });
+    MAP_CONFIGS.XR = { viewBox: "0 0 1 1", load };
+
+    await expect(loadRegionMap("XR")).resolves.toBeUndefined();
+    expect(peekRegionMap("XR")).toBeUndefined();
+    const retried = await loadRegionMap("XR");
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(retried?.units.Alpha.d).toBe("M0 0 Z");
+    expect(peekRegionMap("XR")).toBe(retried);
+
+    delete MAP_CONFIGS.XR;
+    warn.mockRestore();
+  });
+
+  it("keeps a country without a map cached", async () => {
+    const first = loadRegionMap("XN");
+
+    expect(loadRegionMap("XN")).toBe(first);
+    await expect(first).resolves.toBeUndefined();
+    expect(loadRegionMap("XN")).toBe(first);
+    expect(peekRegionMap("XN")).toBeNull();
   });
 });
 

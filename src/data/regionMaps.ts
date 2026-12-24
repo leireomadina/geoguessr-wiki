@@ -397,7 +397,8 @@ export function buildRegionMap(
 
 // One promise per country, so each map is downloaded and parsed only once.
 const loadCache = new Map<string, Promise<RegionMap | undefined>>();
-// Maps whose load has finished (undefined: no map, or it failed to load).
+// Maps whose load has finished (undefined: the country has no map). Failed
+// loads are left out, so they are tried again.
 const loadedMaps = new Map<string, RegionMap | undefined>();
 
 /**
@@ -413,7 +414,8 @@ export function peekRegionMap(countryId: string): RegionMap | null | undefined {
 /**
  * Loads and parses a country's map on demand. Resolves to undefined when the
  * country has no map, or when its files fail to load (e.g. offline): the page
- * then shows the region cards without a map instead of breaking.
+ * then shows the region cards without a map instead of breaking. A failed load
+ * is not cached, so the next call tries again.
  */
 export function loadRegionMap(countryId: string): Promise<RegionMap | undefined> {
   const cached = loadCache.get(countryId);
@@ -426,11 +428,17 @@ export function loadRegionMap(countryId: string): Promise<RegionMap | undefined>
           (source) => buildRegionMap(config, source),
           (error: unknown) => {
             console.warn(`[RegionMap] Could not load the ${countryId} map`, error);
-            return undefined;
+            return null;
           },
         )
       : Promise.resolve(undefined)
   ).then((map) => {
+    // A failed download (null) is not remembered, so a later call (e.g. the
+    // next visit to the page) downloads the map again.
+    if (map === null) {
+      loadCache.delete(countryId);
+      return undefined;
+    }
     loadedMaps.set(countryId, map);
     return map;
   });
