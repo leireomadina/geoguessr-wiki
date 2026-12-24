@@ -29,3 +29,7 @@ coverage
 test-results
 playwright-report
 playwright/.cache
+
+# Design images we do not have the right to publish
+design/explorations-assets/moodboard-*.jpg
+design/explorations-assets/emoji-*.png

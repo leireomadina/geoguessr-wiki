@@ -64,6 +64,16 @@ Back Arrow and Page Hero are repeated in `CountryDetail.tsx`.
 ![ContinentDetail.tsx](images/design/components-continent-detail.png)
 ![CountryDetail.tsx](images/design/components-country-detail.png)
 
+## Explorations file
+
+`design/geoguessr-wiki-explorations.pen` holds ideas, not approved designs. It has 4 Home redesigns, user flows, a continent page redesign and moodboards. The approved design is still `geoguessr-wiki.pen`.
+
+Some parts look empty or may not load:
+
+- **Moodboard photos** are left out because they are not ours. Their frames look empty.
+- **Emoji images** (globe, car, roadworks) are left out because they are Apple's emoji. Their spots look empty too.
+- **Lo-fi user flows** use a separate sketching library, `lofi-kit.lib.pen`. It is not in this repo, so those pieces may not load on another computer.
+
 ## Fonts
 
 The repo has no font files.
