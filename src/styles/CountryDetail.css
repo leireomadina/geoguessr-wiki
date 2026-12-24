@@ -368,9 +368,14 @@
   margin-bottom: 1.5rem;
 }
 
-/* Russia — 70% map / 30% detail */
-/* Very wide maps (e.g. Russia): the map takes most of the row and fills its
-   frame edge to edge. Set with `wide: true` in the map's config. */
+/* Landscape maps (e.g. Senegal): the map and the detail panel split the row
+   evenly. Set with `size: "half"` in the map's config. */
+.regions-explore--half {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* Very wide maps (e.g. Russia): the map takes about 70% of the row and fills
+   its frame edge to edge. Set with `size: "wide"` in the map's config. */
 .regions-explore--wide {
   grid-template-columns: 7fr 3fr;
   align-items: start;
@@ -383,6 +388,7 @@
 }
 
 @media (max-width: 900px) {
+  .regions-explore--half,
   .regions-explore--wide {
     grid-template-columns: 1fr;
   }

@@ -75,7 +75,7 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
     load: () => raw(import("@/assets/maps/russiaLow.svg?raw")),
     labelsBesideShapes: false,
     labelScale: 0.3,
-    wide: true,
+    size: "wide",
     labelsOnPhones: false,
     labels: {
       "Altai Krai": { label: "Altai Krai" },
@@ -172,7 +172,7 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
     // map view.
     viewBox: "266 -5 429 373",
     // Wide enough for the map and the zones legend beside it
-    wide: true,
+    size: "wide",
     // Labels the same size on screen as Czechia's at desktop widths (about
     // 10px tall): the Zones map is narrower (the legend sits beside it), so
     // Communities scales its labels down further. On phones they would be
@@ -303,6 +303,30 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
       "Southern Serbia": { label: "S. Serbia" },
     },
   },
+  SN: {
+    // senegalLow.svg is the amCharts file with one fix: Saint-Louis's path ended
+    // with a stray "L0,NaN" point, which browsers reject (stopping the shape and
+    // logging an error), so that point was removed. Its 14 region titles match
+    // the names in senegal.ts as-is.
+    // The west is crowded with small regions, so those labels are placed by hand.
+    viewBox: "-60 338 682 464",
+    load: () => raw(import("@/assets/maps/senegalLow.svg?raw")),
+    // Senegal is wider than tall (about 1.5:1), so it was tiny in the default
+    // third-of-the-row column. Half the row is enough at that ratio.
+    size: "half",
+    labelScale: 0.85,
+    labels: {
+      // Dakar and Ziguinchor are too small for their labels, so those sit in the
+      // ocean to their west. The others are spots where the label fits inside.
+      "Dakar": { label: "Dakar", labelPosition: { x: -27, y: 546 } },
+      "Thiès": { label: "Thiès", labelPosition: { x: 99, y: 507 } },
+      "Diourbel": { label: "Diourbel", labelPosition: { x: 142, y: 539 } },
+      "Fatick": { label: "Fatick", labelPosition: { x: 136, y: 576 } },
+      "Kaolack": { label: "Kaolack", labelPosition: { x: 170, y: 648 } },
+      "Sédhiou": { label: "Sédhiou", labelPosition: { x: 192, y: 740 } },
+      "Ziguinchor": { label: "Ziguinchor", labelPosition: { x: 20, y: 748 } },
+    },
+  },
 };
 
 // True when a country has a map configured. Single source of truth so callers
@@ -366,7 +390,7 @@ export function buildRegionMap(
     insets: source.outlines?.insets ?? [],
     labelsBesideShapes: config.labelsBesideShapes ?? true,
     labelScale: config.labelScale ?? 1,
-    wide: config.wide ?? false,
+    size: config.size ?? "default",
     labelsOnPhones: config.labelsOnPhones ?? true,
   };
 }

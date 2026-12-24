@@ -104,7 +104,7 @@ describe("buildRegionMap", () => {
       insets: [],
       labelsBesideShapes: true,
       labelScale: 1,
-      wide: false,
+      size: "default",
       labelsOnPhones: true,
     });
   });
@@ -255,5 +255,14 @@ describe.each(Object.keys(MAP_CONFIGS))("region map data for %s", (id) => {
   it("matches the generated viewBox, for generated maps", async () => {
     const { outlines } = await config.load();
     if (outlines) expect(config.viewBox, `${id} viewBox`).toBe(outlines.viewBox);
+  });
+
+  it("has no NaN or Infinity in its shape data", async () => {
+    // Browsers stop drawing a path at an invalid number and log an error.
+    // amCharts' Senegal map shipped with a stray "L0,NaN" point.
+    const { svg } = await config.load();
+    for (const [key, unit] of Object.entries(parseSvgUnits(svg, config.keyBy))) {
+      expect(unit.d, `${id} SVG shape "${key}" d`).not.toMatch(/NaN|Infinity/);
+    }
   });
 });

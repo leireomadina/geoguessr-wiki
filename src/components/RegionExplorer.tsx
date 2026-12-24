@@ -29,7 +29,7 @@ const LoadedExplorer: React.FC<RegionExplorerProps & { map: RegionMapData }> = (
   const region = view.regionCards ? country.regions?.find((candidate) => candidate.name === area?.name) : undefined;
 
   return (
-    <div className={`regions-explore${map.wide ? " regions-explore--wide" : ""}`}>
+    <div className={`regions-explore regions-explore--${map.size}`}>
       <div className="region-map-frame">
         <RegionMap
           map={map}
@@ -106,7 +106,7 @@ const RegionExplorer: React.FC<RegionExplorerProps> = (props) => {
   if (loaded.map === undefined) {
     const [, , width, height] = config.viewBox.split(" ").map(Number);
     return (
-      <div className={`regions-explore${config.wide ? " regions-explore--wide" : ""}`} aria-busy="true">
+      <div className={`regions-explore regions-explore--${config.size ?? "default"}`} aria-busy="true">
         <div className="region-map-frame">
           <div className="region-map-loading" style={{ aspectRatio: `${width} / ${height}` }} />
         </div>

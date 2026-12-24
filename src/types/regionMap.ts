@@ -15,6 +15,9 @@ export interface RegionLabel {
   labelPosition?: { x: number; y: number };
 }
 
+/** How much of the row a map takes next to the region panel (see RegionMapConfig). */
+export type RegionMapSize = "default" | "half" | "wide";
+
 /**
  * One base unit of a map, as read from the SVG:
  * - `name`: the unit's display name (its `title`, unless the config renames it).
@@ -64,7 +67,7 @@ export interface MapViewDisplay {
  * - `insets`: decorative inset frames (generated maps only).
  * - `labelsBesideShapes`: whether a label too big for its shape is placed next to it.
  * - `labelScale`: multiplier for every label's font size (1 = default).
- * - `wide`: whether the map gets the wide layout on the country page.
+ * - `size`: how much of the row the map takes on the country page.
  * - `labelsOnPhones`: whether labels are shown on phone-sized screens.
  */
 export interface RegionMap {
@@ -78,7 +81,7 @@ export interface RegionMap {
   insets: MapOutlines["insets"];
   labelsBesideShapes: boolean;
   labelScale: number;
-  wide: boolean;
+  size: RegionMapSize;
   labelsOnPhones: boolean;
 }
 
@@ -103,9 +106,10 @@ export interface RegionMap {
  * - `labelScale` (optional): shrinks or grows every label, for maps whose
  *   viewBox units are much bigger or smaller on screen (e.g. 0.3 for Russia).
  *   Defaults to 1.
- * - `wide` (optional): for very wide maps (e.g. Russia, about 3:1), give the
- *   map most of the row next to the region panel instead of a third of it.
- *   Defaults to false.
+ * - `size` (optional): how much of the row the map takes next to the region
+ *   panel, since a landscape map ends up tiny in a third of it:
+ *   "default" (a third), "half" (e.g. Senegal, about 1.5:1) or "wide" (about
+ *   70%, e.g. Russia, about 3:1). Defaults to "default".
  * - `labelsOnPhones` (optional): set to false on dense maps (e.g. Russia)
  *   whose labels are too small to read on a phone. The selected region's name
  *   still shows in the region panel. Defaults to true.
@@ -120,6 +124,6 @@ export interface RegionMapConfig {
   viewDisplay?: Record<string, MapViewDisplay>;
   labelsBesideShapes?: boolean;
   labelScale?: number;
-  wide?: boolean;
+  size?: RegionMapSize;
   labelsOnPhones?: boolean;
 }

@@ -34,7 +34,7 @@ const map: RegionMap = {
   insets: [],
   labelsBesideShapes: true,
   labelScale: 1,
-  wide: false,
+  size: "default",
   labelsOnPhones: true,
 };
 
