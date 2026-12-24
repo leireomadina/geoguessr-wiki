@@ -110,7 +110,7 @@ const CountryDetail: React.FC = () => {
           <h2 className="section-title">Regions</h2>
           {hasMap && country.regions.length > 0 && (
             <div
-              className={`regions-explore${getRegionMap(country.id)?.wide ? " regions-explore--wide" : ""}`}
+              className={`regions-explore regions-explore--${getRegionMap(country.id)?.size ?? "default"}`}
             >
               <div className="region-map-frame">
                 <RegionMap

@@ -7,6 +7,7 @@ import italy from "./italy";
 import france from "./france";
 import czechia from "./czechia";
 import southAfrica from "./south-africa";
+import senegal from "./senegal";
 import canada from "./canada";
 import usa from "./usa";
 import australia from "./australia";
@@ -47,6 +48,7 @@ export const countries: Country[] = [
   france,
   czechia,
   southAfrica,
+  senegal,
   canada,
   usa,
   australia,
