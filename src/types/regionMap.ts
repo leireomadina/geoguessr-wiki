@@ -47,8 +47,9 @@ export interface RegionMap {
  * - `labelScale` (optional): shrinks or grows every label, for maps whose
  *   viewBox units are much bigger or smaller on screen (e.g. 0.3 for Russia).
  *   Defaults to 1.
- * - `wide` (optional): for very wide maps (e.g. Russia, about 3:1), give the
- *   map most of the row next to the region panel instead of a third of it.
+ * - `wide` (optional): for wide maps (e.g. Russia, about 3:1, or Senegal,
+ *   about 1.5:1), give the map most of the row next to the region panel
+ *   instead of a third of it, where a landscape map ends up tiny.
  *   Defaults to false.
  * - `labelsOnPhones` (optional): set to false on dense maps (e.g. Russia)
  *   whose labels are too small to read on a phone. The selected region's name
