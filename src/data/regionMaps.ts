@@ -70,7 +70,7 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
     svg: russiaLow,
     labelsBesideShapes: false,
     labelScale: 0.3,
-    wide: true,
+    size: "wide",
     labelsOnPhones: false,
     labels: {
       "Altai Krai": { label: "Altai Krai" },
@@ -189,8 +189,8 @@ export const MAP_CONFIGS: Record<string, RegionMapConfig> = {
     viewBox: "-60 338 682 464",
     svg: senegalLow,
     // Senegal is wider than tall (about 1.5:1), so it was tiny in the default
-    // third-of-the-row column.
-    wide: true,
+    // third-of-the-row column. Half the row is enough at that ratio.
+    size: "half",
     labelScale: 0.85,
     labels: {
       // Dakar and Ziguinchor are too small for their labels, so those sit in the
@@ -273,7 +273,7 @@ export function getRegionMap(countryId: string): RegionMap | undefined {
     regions: matchLabels(parseSvgRegions(config.svg), config.labels),
     labelsBesideShapes: config.labelsBesideShapes ?? true,
     labelScale: config.labelScale ?? 1,
-    wide: config.wide ?? false,
+    size: config.size ?? "default",
     labelsOnPhones: config.labelsOnPhones ?? true,
   };
 
