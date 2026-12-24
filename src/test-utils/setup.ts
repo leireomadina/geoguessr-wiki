@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { createMatchMediaMock } from "./matchMedia";
 
@@ -17,6 +17,11 @@ if (!("getBBox" in SVGElement.prototype)) {
     value: () => ({ x: 0, y: 0, width: 0, height: 0 }),
   });
 }
+
+// Maps load on demand (a dynamic import per country), and the first import of
+// a big map in a test run can take over a second while Vite transforms it, so
+// findBy* queries wait longer than Testing Library's 1s default.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   // Testing Library only auto-unmounts when Vitest globals are enabled (they

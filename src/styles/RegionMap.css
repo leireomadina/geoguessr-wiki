@@ -37,6 +37,51 @@
   filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.35));
 }
 
+/* Areas made of several units (zones, communities): the units' own borders
+   are thin and quiet, and one merged outline draws the area's border. */
+.region-shape--inner {
+  stroke-width: 0.75;
+  stroke-opacity: 0.35;
+}
+
+.region-outline {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: stroke-width 0.2s ease, stroke 0.2s ease;
+}
+
+/* Hover, focus and selection act on the whole area: its units fill in, and
+   the merged outline takes the selected style instead of each unit. */
+.region-map-group:focus .region-shape--inner,
+.region-map-group:focus-visible .region-shape--inner,
+.region-shape--inner.selected {
+  stroke: var(--line);
+  stroke-width: 0.75;
+  filter: none;
+}
+
+.region-map-group:focus .region-outline,
+.region-map-group:focus-visible .region-outline,
+.region-map-group.selected .region-outline {
+  stroke: #ffffff;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.35));
+}
+
+/* Decorative frame round an inset (e.g. the Canaries), as quiet as the
+   inner unit borders. */
+.region-map-inset {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.75;
+  stroke-opacity: 0.35;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .region-label {
   fill: #ffffff;
   font-weight: 900;
@@ -52,7 +97,93 @@
   stroke-linejoin: round;
 }
 
+/* Wraps the map with its hover text and legend. A flex row, so the map
+   stretches to the frame's height (and centres in it) as it did before the
+   wrapper existed. */
+.region-map-body {
+  position: relative;
+  width: 100%;
+  display: flex;
+}
+
+/* Zones views: the legend sits beside the map on desktop, below it on phones. */
+.region-map-body--legend {
+  align-items: center;
+  gap: 1rem;
+}
+
+.region-map-body--legend .region-map {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.region-map-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.region-map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.region-map-legend-swatch {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 2px solid var(--line);
+  /* Same look as an area on the map (its fill and border at 0.55) */
+  opacity: 0.55;
+}
+
+.region-map-hover {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+  background: var(--card-bg);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--shadow-hard);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Keeps the map's space while its file loads, so the page doesn't jump. */
+.region-map-loading {
+  width: 100%;
+}
+
 @media (max-width: 600px) {
+  .region-map-body--legend {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .region-map-body--legend .region-map {
+    flex: none;
+  }
+
+  .region-map-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
   .region-label {
     font-size: calc(11px * var(--region-label-scale, 1));
   }

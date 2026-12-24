@@ -148,14 +148,15 @@ describe("Country page", () => {
   });
 
   describe("with an interactive region map", () => {
-    const country = findCountry("with a region map", (c) => hasRegionMap(c.id) && !!c.regions?.length);
+    const country = findCountry("with a region map", (c) => hasRegionMap(c.id) && !c.mapViews && !!c.regions?.length);
     const regions = country.regions!;
     const panel = () => screen.getByText(/^Region \d+ \/ \d+$/).closest("aside")!;
 
-    it("selects the first region by default", () => {
+    it("selects the first region by default", async () => {
       renderRoute(`/country/${country.id}`);
 
-      expect(screen.getByText(`Region 1 / ${regions.length}`)).toBeInTheDocument();
+      // The map loads on demand
+      expect(await screen.findByText(`Region 1 / ${regions.length}`)).toBeInTheDocument();
       expect(within(panel()).getByRole("heading", { name: regions[0].name })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: `Select ${regions[0].name}` })).toHaveAttribute(
         "aria-pressed",
@@ -163,8 +164,17 @@ describe("Country page", () => {
       );
     });
 
+    it("has no map view switcher, with a single view", async () => {
+      renderRoute(`/country/${country.id}`);
+
+      await screen.findByRole("group", { name: /Interactive region map/ });
+      expect(screen.queryByRole("group", { name: "Map view" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    });
+
     it("selects a region from its card", async () => {
       const { user } = renderRoute(`/country/${country.id}`);
+      await screen.findByText(`Region 1 / ${regions.length}`);
       const card = screen
         .getAllByRole("button")
         .find((button) => within(button).queryByRole("heading", { name: regions[1].name }))!;
@@ -179,7 +189,7 @@ describe("Country page", () => {
       const { user } = renderRoute(`/country/${country.id}`);
       const last = regions[regions.length - 1];
 
-      await user.click(screen.getByRole("button", { name: `Select ${last.name}` }));
+      await user.click(await screen.findByRole("button", { name: `Select ${last.name}` }));
 
       expect(screen.getByText(`Region ${regions.length} / ${regions.length}`)).toBeInTheDocument();
       expect(within(panel()).getByRole("heading", { name: last.name })).toBeInTheDocument();
@@ -193,16 +203,16 @@ describe("Country page", () => {
     it("starts at the first region again after moving to another country", async () => {
       // Two mapped countries, the second with more regions, so its last region's
       // index is out of range for the first one.
-      const mapped = countries.filter((c) => hasRegionMap(c.id) && !!c.regions?.length);
+      const mapped = countries.filter((c) => hasRegionMap(c.id) && !c.mapViews && !!c.regions?.length);
       const [fewer, more] = [...mapped].sort((a, b) => a.regions!.length - b.regions!.length);
       const last = more.regions![more.regions!.length - 1];
       const { user } = renderRoute(`/country/${fewer.id}`, `/country/${more.id}`);
 
-      await user.click(screen.getByRole("button", { name: `Select ${last.name}` }));
+      await user.click(await screen.findByRole("button", { name: `Select ${last.name}` }));
       await user.click(screen.getByRole("button", { name: "←" }));
 
       expect(screen.getByRole("heading", { level: 1, name: fewer.name })).toBeInTheDocument();
-      expect(screen.getByText(`Region 1 / ${fewer.regions!.length}`)).toBeInTheDocument();
+      expect(await screen.findByText(`Region 1 / ${fewer.regions!.length}`)).toBeInTheDocument();
     });
   });
 

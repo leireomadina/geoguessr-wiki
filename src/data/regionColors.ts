@@ -72,3 +72,59 @@ export function assignRegionColors(
 
   return assigned;
 }
+
+/**
+ * Palette colors that look alike, grouped by hue: two areas that touch should
+ * not take colors from the same group (e.g. teal next to emerald reads as one
+ * area).
+ */
+export const HUE_GROUPS: Record<string, string> = {
+  "#f87171": "red",
+  "#f472b6": "pink",
+  "#fb923c": "orange",
+  "#fbbf24": "yellow",
+  "#facc15": "yellow",
+  "#38bdf8": "blue",
+  "#22d3ee": "blue",
+  "#2dd4bf": "green",
+  "#34d399": "green",
+  "#4ade80": "green",
+  "#a3e635": "green",
+  "#a78bfa": "purple",
+  "#818cf8": "purple",
+  "#94a3b8": "slate",
+};
+
+/**
+ * Picks a color per area from the real neighbours of each area (generated at
+ * build time, see mapBuild.ts) instead of overlapping boxes, so that areas
+ * that touch get clearly different hues: not just different colors, but
+ * colors from different hue groups. Falls back to any color no neighbour has
+ * if every hue group is taken. Deterministic, like assignRegionColors.
+ */
+export function assignNeighbourColors(
+  names: string[],
+  neighbours: Record<string, string[]>,
+): string[] {
+  const assigned = new Map<string, string>();
+
+  return names.map((name, i) => {
+    const takenColors = new Set<string>();
+    const takenHues = new Set<string>();
+    for (const neighbour of neighbours[name] ?? []) {
+      const color = assigned.get(neighbour);
+      if (color) {
+        takenColors.add(color);
+        takenHues.add(HUE_GROUPS[color]);
+      }
+    }
+
+    const rotated = CANDIDATES.map((_, offset) => CANDIDATES[(i + offset) % CANDIDATES.length]);
+    const color =
+      rotated.find((candidate) => !takenHues.has(HUE_GROUPS[candidate])) ??
+      rotated.find((candidate) => !takenColors.has(candidate)) ??
+      rotated[0];
+    assigned.set(name, color);
+    return color;
+  });
+}
