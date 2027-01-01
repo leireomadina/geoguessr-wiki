@@ -13,8 +13,19 @@ The interactive maps in the regions section come from [amCharts Free SVG Maps](h
 
 To add a map for a country:
 1. Download its `...Low.svg` from amCharts and copy it into `src/assets/maps/` (e.g. `australiaLow.svg`).
-2. Import it in `src/data/regionMaps.ts` and add a `MAP_CONFIGS` entry with the `viewBox` (amCharts SVGs have none, so supply it, e.g. `"0 0 500 600"`).
+2. Add a `MAP_CONFIGS` entry in `src/data/regionMaps.ts` with the `viewBox` (amCharts SVGs have none, so supply it, e.g. `"0 0 500 600"`) and a `load` function that imports the SVG dynamically (`load: () => raw(import("@/assets/maps/australiaLow.svg?raw"))`). Each map is its own chunk, downloaded only on its country's page, so the main bundle doesn't grow with every map.
 3. Optional: add a `labels` entry per region to override the text shown on the map — the region name is used by default (use an acronym for long names, e.g. `"NSW"`).
+
+### Map views
+
+A country can offer several views of its map, switched above the map and kept in the URL (`?view=`): for Spain, Zones, Communities and Provinces. Views are data in the country file (`mapViews` and `defaultView`, see `src/types/country.ts`): a view is either the map's base level (every unit is an area) or a list of zones, each grouping base units by their key. A country without `mapViews` has one view built from its `regions`, and shows no switcher.
+
+Maps with views key their units by SVG `id` (`keyBy: "id"`, e.g. `ES-LU`), and the zones' merged outlines are generated at build time, not drawn at runtime:
+
+- `MAP_BUILDS` in `src/data/mapBuild.ts` lists, per map, the untouched amCharts file (in `src/assets/maps/sources/`) and any fixes (e.g. Spain drops amCharts' divider line, moves the Canaries into a framed inset to the right of Melilla, and moves Ceuta and Melilla to their real positions).
+- `pnpm maps:build` writes the fixed SVG and an outlines JSON (one merged outline per multi-unit zone, the inset frames and the viewBox) into `src/assets/maps/generated/`. Both are checked in.
+- So `src/assets/maps/sources/` holds the untouched amCharts originals, `src/assets/maps/generated/` holds the output of `pnpm maps:build` (never edit it by hand), and maps used as downloaded stay in `src/assets/maps/`.
+- `src/data/mapBuild.test.ts` fails when these files are out of date, so after changing a view's zones (or the source SVG), run `pnpm maps:build` and commit the result. Adding or changing a view needs no code change.
 
 Some maps merge amCharts' districts into broader regions instead of using the SVG as-is (e.g. Serbia). Their district-to-region mapping is documented on the country's `MAP_CONFIGS` entry.
 

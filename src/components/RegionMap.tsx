@@ -1,14 +1,24 @@
-import React, { useLayoutEffect, useRef } from "react";
-import type { Region } from "@/types/country";
-import { getRegionMap } from "@/data/regionMaps";
-import { assignRegionColors } from "@/data/regionColors";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import type { MapArea } from "@/data/mapViews";
+import { assignNeighbourColors, assignRegionColors } from "@/data/regionColors";
+import type { RegionMap as RegionMapData } from "@/types/regionMap";
 import "@/styles/RegionMap.css";
 
 interface RegionMapProps {
-  countryId: string;
-  regions: Region[];
+  map: RegionMapData;
+  /** The id of the view the areas come from (for its display settings). */
+  viewId: string;
+  areas: MapArea[];
   selectedIndex: number;
   onSelect: (index: number) => void;
+  /** Shows a colour legend of the areas (beside the map on desktop, below on phones). */
+  legend?: boolean;
+  /** Whether the region cards select on this map (only mentioned in its label if so). */
+  regionCards?: boolean;
+  /** Shows each area's name on hover, not only for areas of several units. */
+  hoverNames?: boolean;
+  /** Replaces the "… selected" announcement, e.g. "Provinces view, 52 areas" after a view switch. */
+  announcement?: string;
 }
 
 // Splits a path's `d` data into its sub-paths (each new sub-path starts with an M command).
@@ -37,55 +47,84 @@ interface Box {
   area: number;
 }
 
+// The smallest box holding all the given boxes.
+const unionBox = (boxes: Box[]): Box | undefined => {
+  if (boxes.length === 0) return undefined;
+  if (boxes.length === 1) return boxes[0];
+  const minX = Math.min(...boxes.map((box) => box.x));
+  const minY = Math.min(...boxes.map((box) => box.y));
+  const maxX = Math.max(...boxes.map((box) => box.x + box.width));
+  const maxY = Math.max(...boxes.map((box) => box.y + box.height));
+  const width = maxX - minX;
+  const height = maxY - minY;
+  return { x: minX, y: minY, width, height, area: width * height };
+};
+
 // Label layout tuning: how much of a shape's width a label may occupy before
 // it is placed beside the shape instead, and the gap between shape and label.
 const LABEL_FIT_RATIO = 0.85;
 const LABEL_OFFSET_PX = 8;
 
+// Gap between the pointer and the hover text, in CSS pixels.
+const HOVER_OFFSET_PX = 14;
+
 const RegionMap: React.FC<RegionMapProps> = ({
-  countryId,
-  regions,
+  map,
+  viewId,
+  areas,
   selectedIndex,
   onSelect,
+  legend = false,
+  regionCards = true,
+  hoverNames = false,
+  announcement,
 }) => {
-  const countryMap = getRegionMap(countryId);
   const svgRef = useRef<SVGSVGElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const hoverRef = useRef<HTMLSpanElement>(null);
+  const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
 
-  // Positions each label automatically: centered on the shape when it fits,
-  // or placed beside the shape when the shape is too small for the text.
-  // The shape's box comes from its main sub-path only: source maps sometimes
-  // include tiny extra sub-paths (e.g. a dot in a corner) that would drag
-  // the label off the actual region. The same boxes also drive the automatic
-  // fill colors, which are assigned once so adjacent shapes never match.
+  const display = map.viewDisplay[viewId] ?? {};
+  const labelsBesideShapes = display.labelsBesideShapes ?? map.labelsBesideShapes;
+  const labelScale = display.labelScale ?? map.labelScale;
+  const labelsOnPhones = display.labelsOnPhones ?? map.labelsOnPhones;
+  const showLabels = display.labels ?? true;
+  const neighbours = map.neighbours[viewId];
+
+  // Positions each label automatically: centered on the area when it fits,
+  // or placed beside the area when it is too small for the text.
+  // An area's box comes from the main sub-path of each of its units: source
+  // maps sometimes include tiny extra sub-paths (e.g. a dot in a corner) that
+  // would drag the label off the actual region. The same boxes, one per area,
+  // also drive the automatic fill colors, so adjacent areas never match.
   useLayoutEffect(() => {
     const svgElement = svgRef.current;
-    if (!svgElement || !countryMap) return;
+    if (!svgElement) return;
 
-    // Dev-only consistency check: a region renders on the map only when its
-    // name exactly matches an SVG <path title> (the regionMaps config is keyed
-    // by name). A typo, accent, or whitespace difference would otherwise drop
-    // the region silently, so warn loudly in dev (tree-shaken from production
-    // builds) instead of letting mismatches go unnoticed.
+    // Dev-only consistency check: an area renders only when its units exist
+    // on the map (by SVG <path title>, or id on maps keyed by id). A typo,
+    // accent, or whitespace difference would otherwise drop the region
+    // silently, so warn loudly in dev (tree-shaken from production builds).
     if (import.meta.env.DEV) {
-      const shapeNames = new Set(Object.keys(countryMap.regions));
-      const regionNames = new Set(regions.map((region) => region.name));
-      for (const region of regions) {
-        if (!shapeNames.has(region.name)) {
+      for (const area of areas) {
+        if (area.units.length === 0) {
           console.warn(
-            `[RegionMap] No map shape for region "${region.name}" - check that the SVG <path title> matches Region.name in the country data.`,
+            `[RegionMap] No map shape for region "${area.name}" - check that the SVG <path title> matches Region.name in the country data.`,
           );
         }
       }
-      for (const name of shapeNames) {
-        if (!regionNames.has(name)) {
+      const drawnUnits = new Set(areas.flatMap((area) => area.units.map((unit) => unit.key)));
+      for (const key of Object.keys(map.units)) {
+        if (!drawnUnits.has(key)) {
           console.warn(
-            `[RegionMap] Map shape "${name}" has no matching region in the country data.`,
+            `[RegionMap] Map shape "${key}" has no matching region in the country data.`,
           );
         }
       }
     }
 
-    const viewBoxWidth = Number(countryMap.viewBox.split(" ")[2]);
+    const viewBoxWidth = Number(map.viewBox.split(" ")[2]);
+    const viewBoxMaxX = Number(map.viewBox.split(" ")[0]) + viewBoxWidth;
 
     const mainSubPathBox = (shapeElement: SVGPathElement): Box | undefined => {
       const pathData = shapeElement.getAttribute("d") ?? "";
@@ -118,31 +157,48 @@ const RegionMap: React.FC<RegionMapProps> = ({
       return largestBox;
     };
 
-    const regionGroups = Array.from(
+    const areaGroups = Array.from(
       svgElement.querySelectorAll<SVGGElement>(".region-map-group"),
     );
+    const shapesOf = (group: SVGGElement) =>
+      Array.from(group.querySelectorAll<SVGPathElement>(".region-shape"));
 
-    const regionBoxes = regionGroups.map((group) => {
-      const shapeElement = group.querySelector<SVGPathElement>(".region-shape");
-      return shapeElement ? mainSubPathBox(shapeElement) : undefined;
-    });
+    const areaBoxes = areaGroups.map((group) =>
+      unionBox(
+        shapesOf(group)
+          .map(mainSubPathBox)
+          .filter((box): box is Box => box !== undefined),
+      ),
+    );
 
-    const fillColors = assignRegionColors(regionBoxes);
+    // Maps with generated neighbours (e.g. Spain's zones) colour from the real
+    // borders, so touching areas get clearly different hues; the others from
+    // overlapping boxes, as always.
+    // With a legend, every area counts as every other's neighbour, so no two
+    // legend entries share a hue.
+    const areaNames = areaGroups.map((group) => group.dataset.area ?? "");
+    const colourNeighbours =
+      neighbours && legend
+        ? Object.fromEntries(areaNames.map((name) => [name, areaNames.filter((other) => other !== name)]))
+        : neighbours;
+    const fillColors = colourNeighbours
+      ? assignNeighbourColors(areaNames, colourNeighbours)
+      : assignRegionColors(areaBoxes);
 
-    for (
-      let regionIndex = 0;
-      regionIndex < regionGroups.length;
-      regionIndex++
-    ) {
-      const group = regionGroups[regionIndex];
-      const shapeElement = group.querySelector<SVGPathElement>(".region-shape");
+    for (let groupIndex = 0; groupIndex < areaGroups.length; groupIndex++) {
+      const group = areaGroups[groupIndex];
       const labelElement = group.querySelector<SVGTextElement>(".region-label");
-      if (!shapeElement || !labelElement) continue;
+      const areaBox = areaBoxes[groupIndex];
+      if (!areaBox) continue;
 
-      const regionBox = regionBoxes[regionIndex];
-      if (!regionBox) continue;
+      const fill = fillColors[groupIndex] ?? "";
+      for (const shapeElement of shapesOf(group)) shapeElement.style.fill = fill;
+      const swatch = bodyRef.current?.querySelector<HTMLElement>(
+        `[data-legend-area="${group.dataset.area}"]`,
+      );
+      if (swatch) swatch.style.background = fill;
 
-      shapeElement.style.fill = fillColors[regionIndex] ?? "";
+      if (!labelElement) continue;
 
       // A label with a hand-picked position in the map config keeps it.
       if (labelElement.hasAttribute("data-fixed")) continue;
@@ -151,102 +207,195 @@ const RegionMap: React.FC<RegionMapProps> = ({
       // would otherwise measure 0 wide.
       labelElement.style.display = "";
       const labelBox = labelElement.getBBox();
-      const centerX = regionBox.x + regionBox.width / 2;
-      const centerY = regionBox.y + regionBox.height / 2;
-      const labelFits = labelBox.width <= regionBox.width * LABEL_FIT_RATIO;
+      const centerX = areaBox.x + areaBox.width / 2;
+      const centerY = areaBox.y + areaBox.height / 2;
+      const labelFits = labelBox.width <= areaBox.width * LABEL_FIT_RATIO;
       labelElement.setAttribute("y", String(centerY));
       labelElement.setAttribute("dominant-baseline", "central");
 
       if (labelFits) {
         labelElement.setAttribute("x", String(centerX));
         labelElement.setAttribute("text-anchor", "middle");
-      } else if (!countryMap.labelsBesideShapes) {
+      } else if (!labelsBesideShapes) {
         // Dense maps (e.g. Russia) hide a label that doesn't fit instead of
         // placing it beside the shape. The region stays selectable through
         // its card.
         labelElement.style.display = "none";
       } else if (
-        regionBox.x + regionBox.width + LABEL_OFFSET_PX + labelBox.width <=
-        viewBoxWidth
+        areaBox.x + areaBox.width + LABEL_OFFSET_PX + labelBox.width <=
+        viewBoxMaxX
       ) {
         labelElement.setAttribute(
           "x",
-          String(regionBox.x + regionBox.width + LABEL_OFFSET_PX),
+          String(areaBox.x + areaBox.width + LABEL_OFFSET_PX),
         );
         labelElement.setAttribute("text-anchor", "start");
       } else {
-        labelElement.setAttribute("x", String(regionBox.x - LABEL_OFFSET_PX));
+        labelElement.setAttribute("x", String(areaBox.x - LABEL_OFFSET_PX));
         labelElement.setAttribute("text-anchor", "end");
       }
     }
-  }, [countryMap, regions]);
+  }, [map, areas, labelsBesideShapes, neighbours, legend]);
 
-  if (!countryMap) return null;
+  // Hover text for areas made of several units, e.g. "North · Lugo" (and,
+  // with `hoverNames`, every area's name), next to the pointer inside the map.
+  const showHover = (event: React.PointerEvent, text: string) => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const bounds = body.getBoundingClientRect();
+    setHover({
+      text,
+      x: event.clientX - bounds.left + HOVER_OFFSET_PX,
+      y: event.clientY - bounds.top + HOVER_OFFSET_PX,
+    });
+  };
+
+  // On keyboard focus (and the focus a click gives), the area's name shows
+  // over its centre, so every area is named without a pointer too.
+  const showFocusHover = (group: SVGGElement, text: string) => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const bounds = body.getBoundingClientRect();
+    const box = group.getBoundingClientRect();
+    setHover({
+      text,
+      x: box.left + box.width / 2 - bounds.left,
+      y: box.top + box.height / 2 - bounds.top,
+    });
+  };
+
+  // Keeps the hover text inside the map, e.g. for an area at the right edge
+  // of a phone screen.
+  useLayoutEffect(() => {
+    const span = hoverRef.current;
+    const body = bodyRef.current;
+    if (!hover || !span || !body) return;
+    span.style.left = `${Math.max(0, Math.min(hover.x, body.clientWidth - span.offsetWidth))}px`;
+    span.style.top = `${Math.max(0, Math.min(hover.y, body.clientHeight - span.offsetHeight))}px`;
+  }, [hover]);
+
+  const drawnAreas = areas.filter((area) => area.units.length > 0);
+  const legendAreas = legend ? drawnAreas : [];
 
   return (
-    <>
+    <div
+      ref={bodyRef}
+      className={`region-map-body${legendAreas.length > 0 ? " region-map-body--legend" : ""}`}
+    >
       <svg
         ref={svgRef}
-        className={`region-map${countryMap.labelsOnPhones ? "" : " region-map--no-phone-labels"}`}
-        viewBox={countryMap.viewBox}
+        className={`region-map${labelsOnPhones ? "" : " region-map--no-phone-labels"}`}
+        viewBox={map.viewBox}
         style={
           {
-            "--region-label-scale": countryMap.labelScale,
+            "--region-label-scale": labelScale,
           } as React.CSSProperties
         }
         role="group"
-        aria-label={`Interactive region map for ${regions.length} regions - use the region cards to select`}
+        aria-label={`Interactive region map for ${drawnAreas.length} regions${regionCards ? " - use the region cards to select" : ""}`}
+        onPointerLeave={() => setHover(null)}
       >
-        {regions.map((region, regionIndex) => {
-          const shape = countryMap.regions[region.name];
-          if (!shape) return null;
+        {map.insets.map((inset, insetIndex) => (
+          <rect
+            key={insetIndex}
+            className="region-map-inset"
+            aria-hidden="true"
+            x={inset.x}
+            y={inset.y}
+            width={inset.width}
+            height={inset.height}
+          />
+        ))}
+        {areas.map((area, areaIndex) => {
+          if (area.units.length === 0) return null;
 
-          const selected = regionIndex === selectedIndex;
+          const selected = areaIndex === selectedIndex;
+          const grouped = area.units.length > 1;
+          const hoverText = (unitName: string) =>
+            grouped ? `${area.name} · ${unitName}` : area.name;
+          const hasHover = grouped || hoverNames;
 
           return (
             <g
-              key={region.name}
+              key={area.name}
+              data-area={area.name}
               role="button"
               tabIndex={0}
-              aria-label={`Select ${region.name}`}
+              aria-label={`Select ${area.name}`}
               aria-pressed={selected}
-              onClick={() => onSelect(regionIndex)}
+              onClick={() => onSelect(areaIndex)}
+              onFocus={
+                hasHover
+                  ? (event) => showFocusHover(event.currentTarget, area.name)
+                  : undefined
+              }
+              onBlur={hasHover ? () => setHover(null) : undefined}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  onSelect(regionIndex);
+                  onSelect(areaIndex);
                 }
               }}
-              className={`region-map-group${selected ? " selected" : ""}`}
+              className={`region-map-group${grouped ? " region-map-group--zone" : ""}${selected ? " selected" : ""}`}
             >
-              <path
-                className={`region-shape${selected ? " selected" : ""}`}
-                d={shape.d}
-              />
-              {shape.labelPosition ? (
+              {area.units.map((unit) => (
+                <path
+                  key={unit.key}
+                  className={`region-shape${grouped ? " region-shape--inner" : ""}${selected ? " selected" : ""}`}
+                  d={unit.d}
+                  onPointerMove={
+                    hasHover
+                      ? (event) => showHover(event, hoverText(unit.name))
+                      : undefined
+                  }
+                  onPointerLeave={hasHover ? () => setHover(null) : undefined}
+                />
+              ))}
+              {grouped && area.outline && (
+                <path className="region-outline" d={area.outline} />
+              )}
+              {!showLabels ? null : area.labelPosition ? (
                 <text
                   className="region-label"
                   data-fixed=""
-                  x={shape.labelPosition.x}
-                  y={shape.labelPosition.y}
+                  x={area.labelPosition.x}
+                  y={area.labelPosition.y}
                   textAnchor="middle"
                   dominantBaseline="central"
                 >
-                  {shape.label}
+                  {area.label}
                 </text>
               ) : (
-                <text className="region-label">{shape.label}</text>
+                <text className="region-label">{area.label}</text>
               )}
             </g>
           );
         })}
       </svg>
+      {hover && (
+        <span ref={hoverRef} className="region-map-hover" aria-hidden="true">
+          {hover.text}
+        </span>
+      )}
+      {legendAreas.length > 0 && (
+        <ul className="region-map-legend">
+          {legendAreas.map((area) => (
+            <li key={area.name} className="region-map-legend-item">
+              <span
+                className="region-map-legend-swatch"
+                data-legend-area={area.name}
+                aria-hidden="true"
+              />
+              {area.name}
+            </li>
+          ))}
+        </ul>
+      )}
       <span className="sr-only" aria-live="polite">
-        {regions[selectedIndex]
-          ? `${regions[selectedIndex].name} selected`
-          : ""}
+        {announcement ??
+          (areas[selectedIndex] ? `${areas[selectedIndex].name} selected` : "")}
       </span>
-    </>
+    </div>
   );
 };
 

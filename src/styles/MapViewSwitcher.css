@@ -1,0 +1,106 @@
+/* Map view switcher: one segmented control above the map (Zones /
+   Communities / Provinces), built from the wiki's own tokens. */
+.map-view-switcher {
+  border: 0;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  min-width: 0;
+  /* The focus ring goes round the whole control (see below) */
+  width: fit-content;
+  max-width: 100%;
+}
+
+.map-view-switcher-legend {
+  padding: 0;
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.map-view-switcher-options {
+  display: inline-flex;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 4px solid var(--line);
+  background: var(--card-bg);
+  box-shadow: 4px 4px 0 var(--shadow-hard);
+  /* A longer set of views scrolls sideways instead of wrapping */
+  overflow-x: auto;
+}
+
+.map-view-switcher-option {
+  position: relative;
+  min-height: 48px;
+  padding: 0 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 4px solid var(--line);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.map-view-switcher-option:first-child {
+  border-left: 0;
+}
+
+.map-view-switcher-option:hover {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.map-view-switcher-option:has(input:checked) {
+  background: var(--accent-deep);
+  color: var(--bg);
+  cursor: default;
+}
+
+.map-view-switcher-option:has(input:disabled) {
+  background: var(--surface);
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  cursor: not-allowed;
+}
+
+/* Keyboard focus is always on the selected option (native radios), so one
+   ring round the whole control is enough. */
+.map-view-switcher:has(input:focus-visible) .map-view-switcher-options {
+  outline: 3px solid var(--accent-deep);
+  outline-offset: 6px;
+}
+
+@media (max-width: 600px) {
+  .map-view-switcher {
+    width: 100%;
+  }
+
+  .map-view-switcher-options {
+    display: flex;
+    width: 100%;
+  }
+
+  .map-view-switcher-option {
+    flex: 1 1 auto;
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0;
+  }
+}
+
+@media (hover: none) {
+  .map-view-switcher-option:hover:not(:has(input:checked)) {
+    background: transparent;
+    color: var(--ink);
+  }
+}

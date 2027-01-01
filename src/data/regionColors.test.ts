@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignRegionColors, REGION_PALETTES } from "@/data/regionColors";
+import { assignNeighbourColors, assignRegionColors, HUE_GROUPS, REGION_PALETTES } from "@/data/regionColors";
 import type { BoxLike } from "@/data/regionColors";
 
 const ALL_COLORS = Object.values(REGION_PALETTES).flat();
@@ -99,5 +99,48 @@ describe("assignRegionColors", () => {
     expect(colors[0]).toBeDefined();
     expect(colors[2]).toBeDefined();
     expect(colors[0]).not.toBe(colors[2]);
+  });
+});
+
+describe("assignNeighbourColors", () => {
+  it("gives every palette color a hue group", () => {
+    for (const color of ALL_COLORS) expect(HUE_GROUPS[color], color).toBeDefined();
+  });
+
+  it("gives touching areas colors from different hue groups", () => {
+    // A wheel: the hub touches every spoke, and each spoke its two neighbours
+    const spokes = ["a", "b", "c", "d", "e"];
+    const neighbours: Record<string, string[]> = { hub: spokes };
+    spokes.forEach((spoke, i) => {
+      neighbours[spoke] = ["hub", spokes[(i + 1) % 5], spokes[(i + 4) % 5]];
+    });
+    const names = ["hub", ...spokes];
+
+    const colors = assignNeighbourColors(names, neighbours);
+
+    names.forEach((name, i) => {
+      for (const neighbour of neighbours[name]) {
+        const j = names.indexOf(neighbour);
+        expect(HUE_GROUPS[colors[i]], `${name} vs ${neighbour}`).not.toBe(HUE_GROUPS[colors[j]]);
+      }
+    });
+  });
+
+  it("falls back to a different color when every hue group is taken", () => {
+    // 12 areas that don't touch each other take the first 12 colors, which
+    // cover every hue group; one more area touches all of them.
+    const names = [...Array.from({ length: 12 }, (_, i) => `n${i}`), "last"];
+    const colors = assignNeighbourColors(names, { last: names.slice(0, -1) });
+
+    expect(new Set(colors.slice(0, -1).map((color) => HUE_GROUPS[color])).size).toBe(
+      new Set(Object.values(HUE_GROUPS)).size,
+    );
+    expect(colors.slice(0, -1)).not.toContain(colors[12]);
+  });
+
+  it("is deterministic and colors isolated areas too", () => {
+    const names = ["x", "y"];
+    expect(assignNeighbourColors(names, {})).toEqual(assignNeighbourColors(names, {}));
+    expect(assignNeighbourColors(names, {}).every(Boolean)).toBe(true);
   });
 });
